@@ -7,7 +7,8 @@ const drop = document.querySelector("#drop");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
 const empty = document.querySelector("#empty");
-const bankLogo = document.querySelector("#bank-logo");
+const meezanLogo = document.querySelector("#bank-logo");
+const bankIslamiLogo = document.querySelector("#bankislami-logo");
 const canvas = document.querySelector("#card");
 const summary = document.querySelector("#accessible-preview");
 let current = 0;
@@ -38,18 +39,20 @@ async function convert(file) {
   drop.setAttribute("aria-busy", "true");
   try {
     const result = parseReceipt(await readPortalPdf(new Uint8Array(await file.arrayBuffer())));
-    await bankLogo.decode().catch(() => { throw new Error("The Meezan logo could not be loaded. Reopen the converter and try again."); });
+    const beneficiaryLogo = { meezan: meezanLogo, bankislami: bankIslamiLogo }[result.beneficiaryLogo];
+    const logos = new Set([meezanLogo, beneficiaryLogo].filter(Boolean));
+    await Promise.all([...logos].map((logo) => logo.decode())).catch(() => { throw new Error("A bank logo could not be loaded. Reopen the converter and try again."); });
     if (request !== current) return;
-    drawCard(canvas, result, bankLogo);
+    drawCard(canvas, result, meezanLogo, beneficiaryLogo);
     receipt = result;
-    summary.textContent = `Payment summary. ${result.amount} on ${result.date}.${result.time ? ` Receipt time ${result.time}.` : ""} From ${result.sender}, account ending ${result.senderAccount.slice(-4)}. To ${result.recipient}, account ending ${result.recipientAccount.slice(-4)}. Receipt number ${result.reference}. ${result.transferType}.`;
+    summary.textContent = `Payment summary. ${result.amount} on ${result.date}.${result.time ? ` Receipt time ${result.time}.` : ""} From ${result.sender}, account ending ${result.senderAccount.slice(-4)}. To ${result.recipient}, account ending ${result.recipientAccount.slice(-4)}.${result.beneficiaryBank ? ` Beneficiary bank: ${result.beneficiaryBank}.` : ""} Receipt number ${result.reference}. ${result.transferType}.`;
     canvas.hidden = false;
     empty.hidden = true;
     download.disabled = false;
     message("Preview ready. Check the details before downloading.");
   } catch (error) {
     if (request !== current) return;
-    const userMessage = error.constructor === Error && /^(Choose |Open the converter|The receipt layout|The Meezan logo)/.test(error.message);
+    const userMessage = error.constructor === Error && /^(Choose |Open the converter|The receipt layout|A bank logo)/.test(error.message);
     message(userMessage ? error.message : "Could not read this PDF. Try an unlocked receipt downloaded directly from the Meezan portal.", true);
   } finally {
     if (request === current) drop.removeAttribute("aria-busy");

@@ -69,14 +69,20 @@ export function parseReceipt(rawItems) {
       !/^[A-Z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+[AP]M)?$/i.test(receiptDate ?? "")) {
     throw new Error("The receipt layout could not be read reliably. Check that all four detail rows are visible in the original PDF.");
   }
+  const [bankName] = /\bIBFT\b/i.test(transferType) ? readBand(items, ["Bank Name"]) : [];
+  const beneficiaryBank = validText(bankName, 120) ? bankName : "";
+  const normalizedBank = beneficiaryBank.toUpperCase().replace(/[^A-Z]/g, "");
+  const beneficiaryLogo = /^MBLTOMBL(?:TRANSFER)?$/.test(transferType.toUpperCase().replace(/[^A-Z]/g, ""))
+    ? "meezan"
+    : /^BANKISLAMI(?:PAKISTAN)?(?:LIMITED|LTD)?$/.test(normalizedBank) ? "bankislami" : "";
   return {
-    amount, date, time: receiptTime(receiptDate, date),
+    beneficiaryBank, beneficiaryLogo, amount, date, time: receiptTime(receiptDate, date),
     sender, senderAccount, recipient, recipientAccount, reference, transferType,
     customerRef: validText(customerRef, 55) ? customerRef : ""
   };
 }
 
-export function drawCard(canvas, receipt, logo) {
+export function drawCard(canvas, receipt, senderLogo, beneficiaryLogo) {
   const ctx = canvas.getContext("2d");
   const width = canvas.width;
   const center = width / 2;
@@ -139,10 +145,16 @@ export function drawCard(canvas, receipt, logo) {
   if (receipt.time) centered(`Receipt time  ·  ${receipt.time}`, 587, 29, muted);
   line(631);
 
-  const logoScale = 110 / Math.max(logo.naturalWidth, logo.naturalHeight);
-  const logoWidth = logo.naturalWidth * logoScale;
-  const logoHeight = logo.naturalHeight * logoScale;
-  ctx.drawImage(logo, bodyInset + (110 - logoWidth) / 2, 670 + (110 - logoHeight) / 2, logoWidth, logoHeight);
+  const drawLogo = (logo, y, wordmark = false) => {
+    const maxWidth = wordmark ? 112 : 110;
+    const scale = Math.min(maxWidth / logo.naturalWidth, 110 / logo.naturalHeight);
+    const logoWidth = logo.naturalWidth * scale;
+    const logoHeight = logo.naturalHeight * scale;
+    if (wordmark) rectangle(bodyInset - 9, y + 24, 128, 62, 13, "#f7f4ee");
+    ctx.drawImage(logo, bodyInset + (110 - logoWidth) / 2, y + (110 - logoHeight) / 2, logoWidth, logoHeight);
+  };
+  drawLogo(senderLogo, 670);
+  if (beneficiaryLogo) drawLogo(beneficiaryLogo, 827, receipt.beneficiaryLogo === "bankislami");
 
   const account = (label, name, number, y) => {
     write(label, accountX, y, 29, muted, 400, accountWidth);
@@ -151,7 +163,8 @@ export function drawCard(canvas, receipt, logo) {
   };
   account("From account", receipt.sender, receipt.senderAccount, 694);
   account("To account", receipt.recipient, receipt.recipientAccount, 858);
-  line(1010);
+  if (receipt.beneficiaryBank) write(receipt.beneficiaryBank, accountX, 994, 28, gold, 700, accountWidth);
+  line(1024);
 
   centered(`Receipt no.  ·  ${receipt.reference}`, 1078, 32, ink, 700);
   centered(`Transaction type  ·  ${receipt.transferType}`, 1133, 30, muted);
