@@ -1,3 +1,5 @@
+import { lookupBankLogo } from "./bank-logos.mjs";
+
 const clean = (value) => value.normalize("NFKC").replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim();
 
 function readBand(items, labels) {
@@ -71,10 +73,9 @@ export function parseReceipt(rawItems) {
   }
   const [bankName] = /\bIBFT\b/i.test(transferType) ? readBand(items, ["Bank Name"]) : [];
   const beneficiaryBank = validText(bankName, 120) ? bankName : "";
-  const normalizedBank = beneficiaryBank.toUpperCase().replace(/[^A-Z]/g, "");
   const beneficiaryLogo = /^MBLTOMBL(?:TRANSFER)?$/.test(transferType.toUpperCase().replace(/[^A-Z]/g, ""))
     ? "meezan"
-    : /^BANKISLAMI(?:PAKISTAN)?(?:LIMITED|LTD)?$/.test(normalizedBank) ? "bankislami" : "";
+    : lookupBankLogo(beneficiaryBank);
   return {
     beneficiaryBank, beneficiaryLogo, amount, date, time: receiptTime(receiptDate, date),
     sender, senderAccount, recipient, recipientAccount, reference, transferType,
@@ -145,16 +146,22 @@ export function drawCard(canvas, receipt, senderLogo, beneficiaryLogo) {
   if (receipt.time) centered(`Receipt time  ·  ${receipt.time}`, 587, 29, muted);
   line(631);
 
-  const drawLogo = (logo, y, wordmark = false) => {
-    const maxWidth = wordmark ? 112 : 110;
-    const scale = Math.min(maxWidth / logo.naturalWidth, 110 / logo.naturalHeight);
+  const drawLogo = (logo, y, backed = false) => {
+    const landscape = logo.naturalWidth > logo.naturalHeight * 1.45;
+    const maxWidth = backed && !landscape ? 86 : 110;
+    const maxHeight = backed && !landscape ? 86 : 110;
+    const scale = Math.min(maxWidth / logo.naturalWidth, maxHeight / logo.naturalHeight);
     const logoWidth = logo.naturalWidth * scale;
     const logoHeight = logo.naturalHeight * scale;
-    if (wordmark) rectangle(bodyInset - 9, y + 24, 128, 62, 13, "#f7f4ee");
+    if (backed) {
+      const background = receipt.beneficiaryLogo === "halan" ? "#192e44" : "#f4f4f4";
+      const plateHeight = landscape ? Math.max(48, logoHeight + 18) : 104;
+      rectangle(bodyInset - 9, y + (110 - plateHeight) / 2, 128, plateHeight, 13, background);
+    }
     ctx.drawImage(logo, bodyInset + (110 - logoWidth) / 2, y + (110 - logoHeight) / 2, logoWidth, logoHeight);
   };
   drawLogo(senderLogo, 670);
-  if (beneficiaryLogo) drawLogo(beneficiaryLogo, 827, receipt.beneficiaryLogo === "bankislami");
+  if (beneficiaryLogo) drawLogo(beneficiaryLogo, 827, receipt.beneficiaryLogo !== "meezan");
 
   const account = (label, name, number, y) => {
     write(label, accountX, y, 29, muted, 400, accountWidth);

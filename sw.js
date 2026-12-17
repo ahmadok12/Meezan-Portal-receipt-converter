@@ -1,7 +1,7 @@
 const cachePrefix = "receipt-converter:" + self.registration.scope + ":";
-const currentCache = cachePrefix + "a4b1ff285832ef3e614a";
+const currentCache = cachePrefix + "5e864dcf3249821b01ec";
 const assets = [
-  "./", "./index.html", "./style.css", "./app.mjs", "./receipt.mjs", "./pdf.mjs", "./meezan-bank-logo.png", "./bankislami-logo.png"
+  "./", "./index.html", "./style.css", "./app.mjs", "./receipt.mjs", "./pdf.mjs", "./bank-logos.mjs"
 ];
 const assetUrls = new Set(assets.map((path) => new URL(path, self.registration.scope).href));
 

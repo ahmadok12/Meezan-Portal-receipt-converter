@@ -1,3 +1,4 @@
+import { bankLogos } from "./bank-logos.mjs";
 import { readPortalPdf } from "./pdf.mjs";
 import { drawCard, parseReceipt } from "./receipt.mjs";
 
@@ -7,8 +8,6 @@ const drop = document.querySelector("#drop");
 const status = document.querySelector("#status");
 const download = document.querySelector("#download");
 const empty = document.querySelector("#empty");
-const meezanLogo = document.querySelector("#bank-logo");
-const bankIslamiLogo = document.querySelector("#bankislami-logo");
 const canvas = document.querySelector("#card");
 const summary = document.querySelector("#accessible-preview");
 let current = 0;
@@ -17,6 +16,15 @@ let receipt;
 function message(text, isError = false) {
   status.textContent = text;
   status.classList.toggle("error", isError);
+}
+
+async function loadLogo(key) {
+  const src = bankLogos[key];
+  if (!src) return;
+  const logo = new Image();
+  logo.src = src;
+  await logo.decode();
+  return logo;
 }
 
 async function convert(file) {
@@ -39,9 +47,11 @@ async function convert(file) {
   drop.setAttribute("aria-busy", "true");
   try {
     const result = parseReceipt(await readPortalPdf(new Uint8Array(await file.arrayBuffer())));
-    const beneficiaryLogo = { meezan: meezanLogo, bankislami: bankIslamiLogo }[result.beneficiaryLogo];
-    const logos = new Set([meezanLogo, beneficiaryLogo].filter(Boolean));
-    await Promise.all([...logos].map((logo) => logo.decode())).catch(() => { throw new Error("A bank logo could not be loaded. Reopen the converter and try again."); });
+    const meezanLogo = await loadLogo("meezan").catch(() => {
+      throw new Error("The Meezan logo could not be loaded. Reopen the converter and try again.");
+    });
+    const beneficiaryLogo = result.beneficiaryLogo === "meezan"
+      ? meezanLogo : await loadLogo(result.beneficiaryLogo).catch(() => undefined);
     if (request !== current) return;
     drawCard(canvas, result, meezanLogo, beneficiaryLogo);
     receipt = result;
@@ -52,7 +62,7 @@ async function convert(file) {
     message("Preview ready. Check the details before downloading.");
   } catch (error) {
     if (request !== current) return;
-    const userMessage = error.constructor === Error && /^(Choose |Open the converter|The receipt layout|A bank logo)/.test(error.message);
+    const userMessage = error.constructor === Error && /^(Choose |Open the converter|The receipt layout|The Meezan logo)/.test(error.message);
     message(userMessage ? error.message : "Could not read this PDF. Try an unlocked receipt downloaded directly from the Meezan portal.", true);
   } finally {
     if (request === current) drop.removeAttribute("aria-busy");
