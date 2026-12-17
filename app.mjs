@@ -42,7 +42,7 @@ async function convert(file) {
     if (request !== current) return;
     drawCard(canvas, result, bankLogo);
     receipt = result;
-    summary.textContent = `Payment summary. ${result.amount} on ${result.date}. From ${result.sender}, account ending ${result.senderAccount.slice(-4)}. To ${result.recipient}, account ending ${result.recipientAccount.slice(-4)}. Receipt number ${result.reference}. ${result.transferType}.`;
+    summary.textContent = `Payment summary. ${result.amount} on ${result.date}.${result.time ? ` Receipt time ${result.time}.` : ""} From ${result.sender}, account ending ${result.senderAccount.slice(-4)}. To ${result.recipient}, account ending ${result.recipientAccount.slice(-4)}. Receipt number ${result.reference}. ${result.transferType}.`;
     canvas.hidden = false;
     empty.hidden = true;
     download.disabled = false;

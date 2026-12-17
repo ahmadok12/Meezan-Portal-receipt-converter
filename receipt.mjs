@@ -24,6 +24,16 @@ function readDate(value) {
   return `${day} ${monthNames[month]} ${year}`;
 }
 
+function receiptTime(receiptDate, paymentDate) {
+  const match = /^(\w+)\s+(\d{1,2}),\s*(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?(?:\s+([AP]M))?$/i.exec(receiptDate ?? "");
+  if (!match) return "";
+  const [, month, day, year, hours, minutes, meridiem] = match;
+  if (readDate(`${day}-${month.slice(0, 3)}-${year}`) !== paymentDate) return "";
+  const hour = Number(hours);
+  if (Number(minutes) > 59 || (meridiem ? hour < 1 || hour > 12 : hour > 23)) return "";
+  return `${hour % 12 || 12}:${minutes} ${meridiem?.toUpperCase() ?? (hour < 12 ? "AM" : "PM")}`;
+}
+
 function mask(value) {
   const compact = value?.replace(/[\s-]/g, "") ?? "";
   if (!/^(?:\d{6,24}|PK\d{2}[A-Z]{4}[A-Z\d]{12,22})$/i.test(compact)) return;
@@ -59,52 +69,92 @@ export function parseReceipt(rawItems) {
       !/^[A-Z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s+[AP]M)?$/i.test(receiptDate ?? "")) {
     throw new Error("The receipt layout could not be read reliably. Check that all four detail rows are visible in the original PDF.");
   }
-  return { amount, date, sender, senderAccount, recipient, recipientAccount, reference, transferType, customerRef: validText(customerRef, 55) ? customerRef : "" };
+  return {
+    amount, date, time: receiptTime(receiptDate, date),
+    sender, senderAccount, recipient, recipientAccount, reference, transferType,
+    customerRef: validText(customerRef, 55) ? customerRef : ""
+  };
 }
 
 export function drawCard(canvas, receipt, logo) {
   const ctx = canvas.getContext("2d");
   const width = canvas.width;
-  const gold = "#e8be69";
-  const ink = "#f6f3ed";
-  const muted = "#c1bdb7";
-  const font = (size, weight = 400) => { ctx.font = `${weight} ${size}px Arial, sans-serif`; };
-  const write = (value, y, size, color, weight = 400, x = 76, max = 928) => {
-    font(size, weight);
-    while (ctx.measureText(value).width > max && size > 17) font(--size, weight);
+  const center = width / 2;
+  const gold = "#e4bd78";
+  const ink = "#f7f4ee";
+  const muted = "#cbc5bc";
+  const bodyInset = 106;
+  const bodyWidth = width - 2 * bodyInset;
+  const accountX = 251;
+  const accountWidth = width - bodyInset - accountX;
+
+  const write = (value, x, y, size, color, weight, max, align = "left") => {
+    const font = () => { ctx.font = `${weight} ${size}px Arial, sans-serif`; };
+    font();
+    while (ctx.measureText(value).width > max && size > 25) {
+      size -= 1;
+      font();
+    }
     ctx.fillStyle = color;
+    ctx.textAlign = align;
     ctx.fillText(value, x, y, max);
   };
-  const rule = (y) => {
-    ctx.fillStyle = "#46413a";
-    ctx.fillRect(76, y, 928, 2);
+
+  const centered = (value, y, size, color, weight = 400, max = bodyWidth) =>
+    write(value, center, y, size, color, weight, max, "center");
+
+  const rectangle = (x, y, w, h, radius, color) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fillStyle = color;
+    ctx.fill();
   };
 
-  ctx.fillStyle = "#1b1a18";
+  const line = (y) => {
+    ctx.fillStyle = "#51483b";
+    ctx.fillRect(bodyInset, y, bodyWidth, 2);
+  };
+
+  ctx.fillStyle = "#1e1d1b";
   ctx.fillRect(0, 0, width, canvas.height);
-  ctx.fillStyle = gold;
-  ctx.fillRect(76, 75, 50, 5);
-  write("Payment Summary", 144, 43, ink, 700);
-  const logoScale = 108 / Math.max(logo.naturalWidth, logo.naturalHeight);
+  rectangle(38, 110, width - 76, canvas.height - 148, 36, "#2b2925");
+
+  // The document symbol identifies this as a summary rather than a status screen.
+  rectangle(center - 57, 54, 114, 114, 30, "#3c3223");
+  ctx.beginPath();
+  ctx.roundRect(center - 22, 79, 44, 62, 7);
+  ctx.moveTo(center - 12, 101);
+  ctx.lineTo(center + 12, 101);
+  ctx.moveTo(center - 12, 118);
+  ctx.lineTo(center + 8, 118);
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.stroke();
+
+  centered("Payment Summary", 250, 52, ink, 700);
+  rectangle(79, 302, width - 158, 161, 23, "#1c1b19");
+  centered(receipt.amount, 406, 76, gold, 700, width - 228);
+  centered(receipt.date, 539, 38, ink, 700);
+  if (receipt.time) centered(`Receipt time  ·  ${receipt.time}`, 587, 29, muted);
+  line(631);
+
+  const logoScale = 110 / Math.max(logo.naturalWidth, logo.naturalHeight);
   const logoWidth = logo.naturalWidth * logoScale;
   const logoHeight = logo.naturalHeight * logoScale;
-  ctx.drawImage(logo, width - 76 - logoWidth, 60 + (108 - logoHeight) / 2, logoWidth, logoHeight);
-  write(receipt.amount, 280, 100, gold, 700);
-  write(receipt.date, 348, 36, muted);
-  rule(395);
+  ctx.drawImage(logo, bodyInset + (110 - logoWidth) / 2, 670 + (110 - logoHeight) / 2, logoWidth, logoHeight);
 
-  write("FROM ACCOUNT", 471, 25, gold, 700);
-  write(receipt.sender, 530, 47, ink, 700);
-  write(receipt.senderAccount, 583, 33, muted);
+  const account = (label, name, number, y) => {
+    write(label, accountX, y, 29, muted, 400, accountWidth);
+    write(name, accountX, y + 51, 42, ink, 700, accountWidth);
+    write(number, accountX, y + 98, 32, ink, 400, accountWidth);
+  };
+  account("From account", receipt.sender, receipt.senderAccount, 694);
+  account("To account", receipt.recipient, receipt.recipientAccount, 858);
+  line(1010);
 
-  write("TO ACCOUNT", 670, 25, gold, 700);
-  write(receipt.recipient, 729, 47, ink, 700);
-  write(receipt.recipientAccount, 782, 33, muted);
-  rule(833);
-
-  write("Receipt number", 907, 29, muted);
-  write(receipt.reference, 960, 38, ink, 700);
-  write(receipt.transferType, 1016, 31, muted);
-  if (receipt.customerRef) write(`Customer ref.  ${receipt.customerRef}`, 1066, 30, muted);
-  write("Source: Meezan portal PDF", 1156, 27, gold);
+  centered(`Receipt no.  ·  ${receipt.reference}`, 1078, 32, ink, 700);
+  centered(`Transaction type  ·  ${receipt.transferType}`, 1133, 30, muted);
+  if (receipt.customerRef) centered(`Customer ref.  ·  ${receipt.customerRef}`, 1187, 29, muted);
+  centered("Source: Meezan portal PDF", 1299, 27, gold);
 }

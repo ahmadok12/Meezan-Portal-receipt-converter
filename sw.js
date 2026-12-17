@@ -1,5 +1,5 @@
 const cachePrefix = "receipt-converter:" + self.registration.scope + ":";
-const currentCache = cachePrefix + "407297c5e5d6075e1367";
+const currentCache = cachePrefix + "061c9c29b1233f94e069";
 const assets = [
   "./", "./index.html", "./style.css", "./app.mjs", "./receipt.mjs", "./pdf.mjs", "./meezan-bank-logo.png"
 ];
