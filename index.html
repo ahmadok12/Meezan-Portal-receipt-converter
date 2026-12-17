@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'none'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Receipt Converter</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container masthead-inner">
+      <span class="brand">Receipt Converter</span>
+      <p class="mode" id="offline">Runs in your browser</p>
+    </div>
+  </header>
+  <main class="container workspace">
+    <section class="input-section" aria-labelledby="title">
+      <h1 id="title">Meezan receipt<br>to PNG.</h1>
+      <p class="intro">Turn a portal PDF into a payment summary you can share on WhatsApp.</p>
+      <div id="drop" class="drop">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 25h18M16 21V6m-6 6 6-6 6 6"/></svg>
+        <p>Drop your receipt PDF here</p>
+        <button id="choose" type="button">Choose PDF</button>
+        <input id="file" type="file" accept=".pdf,application/pdf" hidden>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p class="privacy">PDFs stay on your device. Account numbers show their last four digits.</p>
+    </section>
+    <section class="output-section" aria-labelledby="preview-title">
+      <div class="output-header">
+        <h2 id="preview-title">Preview</h2>
+        <button id="download" type="button" disabled>Download PNG</button>
+      </div>
+      <div class="stage" id="stage">
+        <div id="empty" class="empty">
+          <svg viewBox="0 0 48 56" width="45" height="52" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 3h32v49l-5-4-5 4-6-4-6 4-5-4-5 4zM15 16h18m-18 8h18m-18 8h12"/></svg>
+          <p>Your summary will appear here.</p>
+        </div>
+        <img id="bank-logo" src="./meezan-bank-logo.png" alt="" hidden>
+        <canvas id="card" width="1080" height="1220" hidden></canvas>
+        <p id="accessible-preview" class="sr-only"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
